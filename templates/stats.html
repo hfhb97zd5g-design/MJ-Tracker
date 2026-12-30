@@ -360,7 +360,7 @@
 
 <!-- Diagramm 2: Wirkstoffspiegel mit Injektionen -->
 <div class="card chart-card">
-  <h3>Geschätzter Wirkstoffspiegel (mg) über die Zeit <span id="currentLevelVal" style="font-weight:600;color:var(--pri);"></span></h3>
+  <h3>Geschätzter Wirkstoffspiegel (mg) über die Zeit</h3>
   <div class="chart-box"><canvas id="chartLevel"></canvas></div>
   <div class="chart-note">Modellkurve zeigt den Konzentrationsverlauf mit Resorption und Elimination. Keine Labormessung.</div>
 </div>
@@ -956,14 +956,6 @@ function renderCharts(d) {
   const ctxL = document.getElementById('chartLevel');
   if (chartLevel) chartLevel.destroy();
   const lvlPoints = (d.charts.levels || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
-  const lvlEl = document.getElementById('currentLevelVal');
-  if (lvlEl) {
-    const validLvl = lvlPoints.filter(pt => !Number.isNaN(Number(pt.y)));
-    if (validLvl.length) {
-      const latest = Number(validLvl[validLvl.length - 1].y);
-      lvlEl.textContent = `– ${latest.toFixed(1)} mg`;
-    }
-  }
 
   chartLevel = new Chart(ctxL, {
     type: 'line',
