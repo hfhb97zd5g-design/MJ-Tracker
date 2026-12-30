@@ -1,3 +1,12 @@
+
+<style>
+  .chart-box { position: relative; width: 100%; min-width: 0; height: 280px; }
+  .chart-box--donut { position: relative; width: 100%; max-width: 320px; height: 240px; margin: 0 auto 14px auto; }
+  @media (max-width: 640px) {
+    .chart-box { height: 230px; }
+    .chart-box--donut { height: 210px; }
+  }
+</style>
 {% extends "base.html" %}
 {% block content %}
 <div class="stats-header">
@@ -263,7 +272,7 @@
       <label><input type="checkbox" id="toggleTrend" checked> Trendlinie</label>
     </div>
   </div>
-  <canvas id="chartWeightTrend" height="110"></canvas>
+  <div class="chart-box"><canvas id="chartWeightTrend"></canvas></div>
   <div class="chart-note">Punkte zeigen Einzelwiegungen, farbige Linien zeigen geglättete Durchschnitte und den linearen Trend.</div>
   <details style="margin-top:14px;">
     <summary style="cursor:pointer;font-weight:600;">Wochenübersicht (Tabelle)</summary>
@@ -351,16 +360,14 @@
 <!-- Diagramm 2: Wirkstoffspiegel mit Injektionen -->
 <div class="card chart-card">
   <h3>Geschätzter Wirkstoffspiegel (mg) über die Zeit</h3>
-  <canvas id="chartLevel" height="110"></canvas>
+  <div class="chart-box"><canvas id="chartLevel"></canvas></div>
   <div class="chart-note">Modellkurve zeigt den Konzentrationsverlauf mit Resorption und Elimination. Keine Labormessung.</div>
 </div>
 
 <!-- Sektion 3: Einstichstellen -->
 <h2 class="section-heading" style="margin-top: 24px;">Einstichstellen-Verteilung & Beobachtung</h2>
 <div class="card">
-  <div style="position:relative; max-width:280px; margin:0 auto 14px auto;">
-    <canvas id="chartSites" height="200"></canvas>
-  </div>
+  <div class="chart-box--donut"><canvas id="chartSites"></canvas></div>
 
   <!-- Tabelle der Einstichstellen mit Gewichtsdelta -->
   <div class="scroll">
@@ -413,7 +420,7 @@
 <!-- Diagramm 4: Verlauf Gewicht vs. Dosis (Doppelachse) -->
 <div class="card chart-card">
   <h3>Korrelation: Gewicht vs. Dosis über die Zeit</h3>
-  <canvas id="chartWeightVsDose" height="110"></canvas>
+  <div class="chart-box"><canvas id="chartWeightVsDose"></canvas></div>
   <div class="chart-note">Vergleicht deinen Gewichtsverlauf (linke Achse in {{ s.unit }}) mit der verabreichten Injektionsdosis (rechte Achse in mg).</div>
 </div>
 
@@ -910,7 +917,7 @@ function renderCharts(d) {
     },
     options: {
       responsive: true,
-      maintainAspectRatio: true,
+      maintainAspectRatio: false,
       parsing: true,
       scales: {
         x: {
@@ -967,7 +974,7 @@ function renderCharts(d) {
     },
     options: {
       responsive: true,
-      maintainAspectRatio: true,
+      maintainAspectRatio: false,
       parsing: true,
       scales: {
         x: {
@@ -1006,7 +1013,7 @@ function renderCharts(d) {
     },
     options: {
       responsive: true,
-      maintainAspectRatio: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: { position: 'bottom', labels: { boxWidth: 12 } }
       }
