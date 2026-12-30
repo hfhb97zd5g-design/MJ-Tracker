@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}
+<h1>CSV-Import</h1>
+<div class="card"><p>Unterstützt CSV-Exporte gängiger Apps (Trennzeichen, Kodierung, Datumsformat werden erkannt). Im nächsten Schritt prüfst du die Spaltenzuordnung. Doppelte Einträge werden übersprungen.</p>
+<form method="post" enctype="multipart/form-data" class="form"><input type="file" name="file" accept=".csv,.txt" required><button>Hochladen</button></form></div>{% endblock %}

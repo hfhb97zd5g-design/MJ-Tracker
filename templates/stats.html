@@ -1,0 +1,1022 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stats-header">
+  <div>
+    <h1>📊 Statistiken & Auswertungen</h1>
+    <p class="stats-subtitle">Detaillierte Analyse deines Gewichtsverlaufs, Injektionsintervalle und Wirkstoffspiegels.</p>
+  </div>
+  <!-- Zeitraum-Filter -->
+  <div class="range-selector" role="group" aria-label="Zeitraum">
+    <a href="?range=30d" class="range-btn {{ 'active' if current_range == '30d' }}" data-range="30d">30 Tage</a>
+    <a href="?range=90d" class="range-btn {{ 'active' if current_range == '90d' }}" data-range="90d">90 Tage</a>
+    <a href="?range=6m" class="range-btn {{ 'active' if current_range == '6m' }}" data-range="6m">6 Monate</a>
+    <a href="?range=1y" class="range-btn {{ 'active' if current_range == '1y' }}" data-range="1y">1 Jahr</a>
+    <a href="?range=all" class="range-btn {{ 'active' if current_range == 'all' }}" data-range="all">Alles</a>
+  </div>
+</div>
+
+<!-- Sektion 1: Gewichts-KPIs -->
+<h2 class="section-heading">Gewicht & Abnahmetempo</h2>
+<div class="grid">
+  <!-- Aktuelles Gewicht -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Aktuelles Gewicht</span>
+      <span class="tooltip-icon" title="Zuletzt erfasstes Körpergewicht mit Datumsangabe und Differenz zur vorherigen Messung.">ⓘ</span>
+    </div>
+    <b>{{ '%.1f'|format(kpis.current_weight) if kpis.current_weight is not none else '–' }} {{ s.unit }}</b>
+    <small>
+      {% if kpis.current_weight_date %}{{ kpis.current_weight_date }}{% endif %}
+      {% if kpis.weight_delta_prev is not none %}
+        <span class="{{ 'txt-green' if kpis.weight_delta_prev < 0 else ('txt-red' if kpis.weight_delta_prev > 0 else '') }}">
+          ({{ '+' if kpis.weight_delta_prev > 0 else '' }}{{ kpis.weight_delta_prev }} {{ s.unit }})
+        </span>
+      {% endif %}
+    </small>
+  </div>
+
+  <!-- Gesamtabnahme -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Gesamtabnahme</span>
+      <span class="tooltip-icon" title="Differenz zwischen Startgewicht ({{ kpis.start_weight or '–' }} {{ s.unit }}) und aktuellem Gewicht.">ⓘ</span>
+    </div>
+    <b class="txt-primary">{{ '%.1f'|format(kpis.total_lost) if kpis.total_lost is not none else '–' }} {{ s.unit }}</b>
+    <small>{% if kpis.start_weight %}Start: {{ kpis.start_weight }} {{ s.unit }}{% else %}Kein Startgewicht hinterlegt{% endif %}</small>
+  </div>
+
+  <!-- Rest bis Ziel -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Rest bis Ziel</span>
+      <span class="tooltip-icon" title="Differenz zwischen aktuellem Gewicht und definiertem Zielgewicht ({{ kpis.goal_weight or '–' }} {{ s.unit }}).">ⓘ</span>
+    </div>
+    <b>{{ '%.1f'|format(kpis.rem_to_goal) if kpis.rem_to_goal is not none else '–' }} {{ s.unit }}</b>
+    <small>
+      {% if kpis.goal_weight %}
+        Ziel: {{ kpis.goal_weight }} {{ s.unit }}
+        {% if kpis.bmi_30_weight and kpis.bmi_30_weight != kpis.goal_weight %}
+          <span style="display:block;color:var(--mut);margin-top:2px;">({{ kpis.bmi_30_hint }})</span>
+        {% endif %}
+      {% elif kpis.bmi_30_weight %}
+        <span style="color:var(--pri);">{{ kpis.bmi_30_hint }}</span>
+      {% else %}
+        Kein Zielgewicht in Einstellungen
+      {% endif %}
+    </small>
+  </div>
+
+  <!-- BMI -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>BMI</span>
+      <span class="tooltip-icon" title="Body-Mass-Index basierend auf Körpergröße ({{ kpis.height_cm or '–' }} cm). Formel: Gewicht / (Größe in m)²">ⓘ</span>
+    </div>
+    <b>{{ kpis.bmi if kpis.bmi is not none else '–' }}</b>
+    <small>
+      {{ kpis.bmi_cat or 'Größe in Einstellungen hinterlegen' }}
+      {% if kpis.bmi_30_weight %}
+        <span style="display:block;color:var(--mut);margin-top:2px;">{{ kpis.bmi_30_hint }}</span>
+      {% endif %}
+    </small>
+  </div>
+</div>
+
+<div class="grid">
+  <!-- Abnahmetempo kg/Woche & kg/Monat -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Tempo (Ø Abnahme)</span>
+      <span class="tooltip-icon" title="Durchschnittliche Gewichtsänderung im ausgewählten Zeitraum auf Wochen- und Monatsbasis hochgerechnet.">ⓘ</span>
+    </div>
+    <b>
+      {% if kpis.pace_per_week is not none %}
+        {{ '+' if kpis.pace_per_week > 0 else '' }}{{ kpis.pace_per_week }} {{ s.unit }}/Woche
+      {% else %}–{% endif %}
+    </b>
+    <small>
+      {% if kpis.pace_per_month is not none %}
+        {{ '+' if kpis.pace_per_month > 0 else '' }}{{ kpis.pace_per_month }} {{ s.unit }}/Monat
+      {% else %}Mind. 2 Messungen benötigt{% endif %}
+    </small>
+  </div>
+
+  <!-- Gleitende Durchschnitte (7d / 30d) -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Gleitender Schnitt</span>
+      <span class="tooltip-icon" title="Gleitender Durchschnitt der letzten 7 Tage (glättet tägliche Schwankungen) und der letzten 30 Tage.">ⓘ</span>
+    </div>
+    <b>{{ '%.1f'|format(kpis.current_ma_7d) if kpis.current_ma_7d is not none else '–' }} {{ s.unit }} <span style="font-size:13px;font-weight:normal;color:var(--mut)">(7 Tage)</span></b>
+    <small>{{ '%.1f'|format(kpis.current_ma_30d) if kpis.current_ma_30d is not none else '–' }} {{ s.unit }} (30-Tage-Schnitt)</small>
+  </div>
+
+  <!-- Trendlinie / Regression -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Trendlinie (Regression)</span>
+      <span class="tooltip-icon" title="Lineare Regression über den gewählten Zeitraum. Berechnet die durchschnittliche Neigung und ein geschätztes Zieldatum bei kontinuierlichem Trend.">ⓘ</span>
+    </div>
+    <b>
+      {% if kpis.trend_slope_per_week is not none %}
+        {{ '+' if kpis.trend_slope_per_week > 0 else '' }}{{ kpis.trend_slope_per_week }} {{ s.unit }}/Woche
+      {% else %}–{% endif %}
+    </b>
+    <small>
+      {% if kpis.estimated_goal_date %}
+        Ziel erreicht ca.: <b>{{ kpis.estimated_goal_date }}</b>
+      {% else %}
+        Zielprognose nicht verfügbar
+      {% endif %}
+    </small>
+  </div>
+
+  <!-- Tiefstwert & Spanne -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Tiefstwert (All-Time Low)</span>
+      <span class="tooltip-icon" title="Niedrigster jemals erfasster Wert und Spanne zwischen absolutem Maximum und Minimum.">ⓘ</span>
+    </div>
+    <b class="txt-primary">{{ '%.1f'|format(kpis.all_time_low) if kpis.all_time_low is not none else '–' }} {{ s.unit }}</b>
+    <small>
+      {% if kpis.all_time_low_date %}{{ kpis.all_time_low_date }}{% endif %}
+      {% if kpis.all_time_span is not none %} · Spanne: {{ kpis.all_time_span }} {{ s.unit }}{% endif %}
+    </small>
+  </div>
+</div>
+
+<!-- Etappen-Fortschritt (8 gleichmäßige Stufen) -->
+<div class="card milestone-card">
+  <div class="milestone-header">
+    <div>
+      <h3 style="margin:0 0 4px 0;">Etappen-Fortschritt</h3>
+      {% if milestones and milestones.valid %}
+        <div class="milestone-subtitle">
+          {% if milestones.stages_reached_count == 8 %}
+            <span class="txt-primary" style="font-weight:700;">🎉 Alle 8 Etappenziele erreicht!</span>
+          {% else %}
+            <span><b>Etappenziel {{ milestones.current_stage_num }} von 8</b> · Noch <b>{{ '%.1f'|format(milestones.remaining_kg_current_stage) }} {{ s.unit }}</b></span>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+    {% if milestones and milestones.valid %}
+      <span class="milestone-badge">
+        {{ milestones.stages_reached_count }} von 8 erreicht
+      </span>
+    {% endif %}
+  </div>
+
+  {% if milestones and milestones.valid %}
+    <!-- 8 aufsteigende Stufen-Balken -->
+    <div class="milestone-bars-container">
+      {% for st in milestones.stages %}
+      <div class="milestone-step-col">
+        <div class="milestone-bar-wrap" style="height: calc(30% + {{ loop.index0 }} * 10%);" title="Etappe {{ st.num }}: {{ '%.1f'|format(st.target_weight) }} {{ s.unit }} ({{ 'Erreicht am ' ~ st.reached_date if st.reached else ('Noch ' ~ '%.1f'|format(st.rem_kg) ~ ' ' ~ s.unit) }})">
+          <div class="milestone-bar-fill" style="height: {{ st.fill_pct }}%;"></div>
+        </div>
+        <div class="milestone-bar-lbl {{ 'is-done' if st.reached else ('is-curr' if st.is_current else '') }}">
+          {% if st.reached %}✓{% else %}{{ st.num }}{% endif %}
+        </div>
+        <div class="milestone-bar-weight">
+          {{ '%.1f'|format(st.target_weight) }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Kennzahlen-Zeile (abgenommen / % des Ziels / zum Ziel) -->
+    <div class="milestone-kpis">
+      <div class="ms-kpi">
+        <b class="txt-primary">{{ '%.1f'|format(milestones.total_lost_kg) if milestones.total_lost_kg is not none else '–' }} {{ s.unit }}</b>
+        <span>abgenommen</span>
+      </div>
+      <div class="ms-kpi">
+        <b>{{ '%.1f'|format(milestones.total_progress_pct) if milestones.total_progress_pct is not none else '0' }} %</b>
+        <span>des Ziels</span>
+      </div>
+      <div class="ms-kpi">
+        <b>{{ '%.1f'|format(milestones.remaining_kg_goal) if milestones.remaining_kg_goal is not none else '–' }} {{ s.unit }}</b>
+        <span>zum Ziel</span>
+      </div>
+    </div>
+
+    <!-- Aufklappbare Detail-Liste "Alle anzeigen" -->
+    <details class="milestone-details">
+      <summary class="milestone-summary">
+        <span>Alle 8 Etappenziele anzeigen</span>
+        <span class="ms-toggle-hint">Details ▾</span>
+      </summary>
+      <div class="milestone-list">
+        {% for st in milestones.stages %}
+        <div class="milestone-row {{ 'row-done' if st.reached else ('row-curr' if st.is_current else 'row-future') }}">
+          <div class="ms-item-num">
+            {% if st.reached %}
+              <span class="ms-ico-done">✓</span>
+            {% elif st.is_current %}
+              <span class="ms-ico-curr">{{ st.num }}</span>
+            {% else %}
+              <span class="ms-ico-fut">{{ st.num }}</span>
+            {% endif %}
+          </div>
+          <div class="ms-item-target">
+            <b>{{ '%.1f'|format(st.target_weight) }} {{ s.unit }}</b>
+            {% if st.is_last %}
+              <span class="ms-badge-goal">Dein Ziel</span>
+            {% endif %}
+          </div>
+          <div class="ms-item-status">
+            {% if st.reached %}
+              <span class="ms-txt-done">Erreicht am {{ st.reached_date }}</span>
+            {% elif st.is_current %}
+              <span class="ms-txt-curr">Hier bist du · Noch {{ '%.1f'|format(st.rem_kg) }} {{ s.unit }}</span>
+            {% else %}
+              <span class="ms-txt-fut">Noch {{ '%.1f'|format(st.rem_kg) }} {{ s.unit }}</span>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+  {% else %}
+    <!-- Fallback-Anzeige bei fehlenden Werten / Start <= Ziel / <= 0 Einträgen -->
+    <div class="milestone-fallback">
+      <div style="font-size:14px;color:var(--mut);line-height:1.5;">
+        {{ milestones.fallback_message if milestones else 'Zielgewicht und Startgewicht in den Einstellungen hinterlegen, um deinen 8-Stufen-Etappenfortschritt zu berechnen.' }}
+      </div>
+      {% if kpis.bmi_30_weight and (not kpis.goal_weight) %}
+        <div style="margin-top:10px;font-size:13px;color:var(--pri);font-weight:600;">
+          💡 Vorschlag: {{ kpis.bmi_30_hint }} (Adipositas-Grenze)
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- Diagramm 1: Gewicht mit gleitendem Schnitt & Trendlinie -->
+<div class="card chart-card">
+  <div class="chart-header">
+    <h3>Gewichtsverlauf & Glättung</h3>
+    <div class="chart-toggles">
+      <label><input type="checkbox" id="toggleMA7" checked> 7-Tage-Schnitt</label>
+      <label><input type="checkbox" id="toggleMA30" checked> 30-Tage-Schnitt</label>
+      <label><input type="checkbox" id="toggleTrend" checked> Trendlinie</label>
+    </div>
+  </div>
+  <canvas id="chartWeightTrend" height="110"></canvas>
+  <div class="chart-note">Punkte zeigen Einzelwiegungen, farbige Linien zeigen geglättete Durchschnitte und den linearen Trend.</div>
+</div>
+
+<!-- Sektion 2: Injektionen & Wirkstoffspiegel -->
+<h2 class="section-heading" style="margin-top: 24px;">Injektionen & Wirkstoffspiegel</h2>
+<div class="grid">
+  <!-- Injektionen & Gesamtmenge -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Injektionen Gesamt</span>
+      <span class="tooltip-icon" title="Gesamtzahl aller Injektionen und verabreichte Gesamtmenge des Wirkstoffs.">ⓘ</span>
+    </div>
+    <b>{{ injs.total_shots_all }} Shots</b>
+    <small>{{ injs.total_mg_all }} mg kumuliert (Zeitraum: {{ injs.total_shots_period }} Shots)</small>
+  </div>
+
+  <!-- Intervall-Treue -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Intervall-Treue</span>
+      <span class="tooltip-icon" title="Vergleich zwischen Soll-Intervall ({{ injs.target_interval }} Tage) und tatsächlichem Durchschnitt. Pünktlichkeit = Anteil der Spritzen im Toleranzbereich (±{{ s.late_tolerance_days }} Tag).">ⓘ</span>
+    </div>
+    <b>
+      {% if injs.avg_interval_days is not none %}
+        Ø {{ injs.avg_interval_days }} Tage
+      {% else %}–{% endif %}
+    </b>
+    <small>
+      {% if injs.fidelity_pct is not none %}
+        <b>{{ injs.fidelity_pct }}%</b> pünktlich (Spanne: {{ injs.min_interval }}–{{ injs.max_interval }} Tage)
+      {% else %}Soll: {{ injs.target_interval }} Tage{% endif %}
+    </small>
+  </div>
+
+  <!-- Wirkstoffspiegel (Pharmakokinetik) -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Wirkstoffspiegel (Modell)</span>
+      <span class="tooltip-icon" title="Geschätzter aktueller Wirkstoffspiegel im Körper, berechnet mit 1-Kompartiment-Absorptionsmodell basierend auf Halbwertszeit ({{ s.half_life_days }} Tage) und Bioverfügbarkeit ({{ s.bioavailability_pct }}%).">ⓘ</span>
+    </div>
+    <b class="txt-purple">{{ '%.2f'|format(injs.current_level) }} mg</b>
+    <small>Peak: {{ '%.2f'|format(injs.peak_level) }} mg · Tal (Trough): {{ '%.2f'|format(injs.trough_level) }} mg</small>
+  </div>
+
+  <!-- Pen-Auslastung & Reichweite -->
+  <div class="card kpi">
+    <div class="kpi-header">
+      <span>Pen-Auslastung & Reichweite</span>
+      <span class="tooltip-icon" title="Verbleibende Dosis im aktuellen Pen und geschätzte Reichweite basierend auf aktueller Dosis und Intervall.">ⓘ</span>
+    </div>
+    {% if injs.active_pen %}
+      <b>{{ injs.active_pen.left_mg }} mg Rest</b>
+      <small>
+        Reicht für ca. <b>{{ injs.active_pen.doses_left }} Dosen</b> (~{{ injs.active_pen.weeks_reach }} Wochen)
+      </small>
+      <div class="bar" style="margin-top:6px;"><i style="width:{{ injs.active_pen.pct_used }}%"></i></div>
+      {% if injs.active_pen.shelf_expired %}
+        <span class="tag-warn">⚠️ Über {{ injs.active_pen.shelf_days }} Tage angebrochen</span>
+      {% endif %}
+    {% else %}
+      <b>Kein aktiver Pen</b>
+      <small>Unter „Pens“ anlegen</small>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Diagramm 2: Wirkstoffspiegel mit Injektionen -->
+<div class="card chart-card">
+  <h3>Geschätzter Wirkstoffspiegel (mg) über die Zeit</h3>
+  <canvas id="chartLevel" height="110"></canvas>
+  <div class="chart-note">Modellkurve zeigt den Konzentrationsverlauf mit Resorption und Elimination. Keine Labormessung.</div>
+</div>
+
+<!-- Sektion 3: Einstichstellen -->
+<h2 class="section-heading" style="margin-top: 24px;">Einstichstellen-Verteilung & Beobachtung</h2>
+<div class="card">
+  <div style="position:relative; max-width:280px; margin:0 auto 14px auto;">
+    <canvas id="chartSites" height="200"></canvas>
+  </div>
+
+  <!-- Tabelle der Einstichstellen mit Gewichtsdelta -->
+  <div class="scroll">
+    <table class="compact-table">
+      <thead>
+        <tr>
+          <th>Stelle</th>
+          <th>Häufigkeit</th>
+          <th>Ø Delta / Woche</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for st in charts.sites %}
+        <tr>
+          <td><b>{{ st.site }}</b></td>
+          <td>{{ st.count }}x ({{ st.pct }}%)</td>
+          <td>
+            {% if st.avg_delta is not none %}
+              <span class="{{ 'txt-green' if st.avg_delta < 0 else ('txt-red' if st.avg_delta > 0 else '') }}">
+                {{ '+' if st.avg_delta > 0 else '' }}{{ st.avg_delta }} {{ s.unit }}
+              </span>
+              <small style="color:var(--mut);">({{ st.samples }} Messungen)</small>
+            {% else %}
+              <span style="color:var(--mut);">–</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" style="text-align:center;color:var(--mut);">Keine Injektionen vorhanden.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="disclaimer-box">
+    ⚠️ <b>Hinweis zur Korrelation:</b> Unterschiede im Gewichtsdelta je Einstichstelle stellen eine deskriptive Beobachtung dar. Schwankungen im Wasserhaushalt, Titrationsstufen und Alltagsfaktoren überlagern diesen Verlauf; es besteht keine medizinisch belegte Kausalität.
+  </div>
+</div>
+
+<!-- Diagramm 4: Verlauf Gewicht vs. Dosis (Doppelachse) -->
+<div class="card chart-card">
+  <h3>Korrelation: Gewicht vs. Dosis über die Zeit</h3>
+  <canvas id="chartWeightVsDose" height="110"></canvas>
+  <div class="chart-note">Vergleicht deinen Gewichtsverlauf (linke Achse in {{ s.unit }}) mit der verabreichten Injektionsdosis (rechte Achse in mg).</div>
+</div>
+
+<!-- Dosis-Historie (Titrations-Tabelle) -->
+{% if injs.dose_history %}
+<div class="card">
+  <h3>Dosis-Historie & Titrationsschritte</h3>
+  <div class="scroll">
+    <table class="compact-table">
+      <thead>
+        <tr>
+          <th>Datum</th>
+          <th>Dosis</th>
+          <th>Vorherige Dosis</th>
+          <th>Änderung</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dh in injs.dose_history %}
+        <tr>
+          <td>{{ dh.date }}</td>
+          <td><b>{{ dh.dose_mg }} mg</b></td>
+          <td>{{ dh.prev_dose ~ ' mg' if dh.prev_dose else 'Start' }}</td>
+          <td>
+            {% if dh.change > 0 %}
+              <span class="txt-primary">+{{ dh.change }} mg (Steigerung)</span>
+            {% elif dh.change < 0 %}
+              <span class="txt-red">{{ dh.change }} mg (Reduktion)</span>
+            {% else %}
+              Startdosis
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<style>
+.stats-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stats-subtitle {
+  color: var(--mut);
+  font-size: 14px;
+  margin: 4px 0 0 0;
+}
+.section-heading {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 20px 0 10px 0;
+  color: var(--txt);
+}
+.range-selector {
+  display: inline-flex;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.range-btn {
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+  padding: 8px 12px;
+  border-radius: 7px;
+  transition: all 0.15s ease;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+}
+.range-btn.active {
+  background: var(--card);
+  color: var(--pri);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+.range-btn:hover:not(.active) {
+  background: rgba(255,255,255,0.5);
+  color: var(--txt);
+}
+
+.kpi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.tooltip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: bold;
+  cursor: help;
+  user-select: none;
+}
+.tooltip-icon:hover {
+  background: var(--pri-light);
+  color: var(--pri);
+}
+
+.txt-primary { color: var(--pri) !important; }
+.txt-purple { color: #7c3aed !important; }
+.txt-green { color: #059669 !important; }
+.txt-red { color: #dc2626 !important; }
+
+.chart-card {
+  padding: 16px;
+}
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.chart-toggles {
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--mut);
+}
+.chart-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  cursor: pointer;
+}
+.chart-note {
+  font-size: 12px;
+  color: var(--mut);
+  margin-top: 8px;
+}
+.grid-charts-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.compact-table {
+  font-size: 13px;
+  margin-top: 6px;
+}
+.compact-table th, .compact-table td {
+  padding: 6px 8px;
+}
+
+.disclaimer-box {
+  background: #fffbeb;
+  border: 1px solid #fef3c7;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 12px;
+}
+.tag-warn {
+  display: inline-block;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+/* Etappen-Fortschritt */
+.milestone-card {
+  margin-top: 14px;
+  padding: 18px 20px;
+}
+.milestone-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.milestone-subtitle {
+  font-size: 13px;
+  color: var(--mut);
+  margin-top: 2px;
+}
+.milestone-badge {
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  display: inline-block;
+}
+.milestone-bars-container {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  height: 125px;
+  padding: 10px 4px 6px;
+  margin: 12px 0 16px;
+  box-sizing: border-box;
+}
+.milestone-step-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+.milestone-bar-wrap {
+  width: 100%;
+  max-width: 38px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  transition: all 0.2s ease;
+}
+.milestone-bar-fill {
+  width: 100%;
+  background: var(--pri);
+  border-radius: 5px;
+  transition: height 0.4s ease;
+}
+.milestone-bar-lbl {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.milestone-bar-lbl.is-done {
+  background: #d1fae5;
+  color: #065f46;
+}
+.milestone-bar-lbl.is-curr {
+  background: var(--pri);
+  color: #fff;
+}
+.milestone-bar-weight {
+  font-size: 11px;
+  color: var(--mut);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.milestone-kpis {
+  display: flex;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #e5e7eb;
+  margin-bottom: 12px;
+}
+.ms-kpi {
+  flex: 1;
+  text-align: center;
+}
+.ms-kpi b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.ms-kpi span {
+  font-size: 12px;
+  color: var(--mut);
+}
+.milestone-details {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 10px;
+}
+.milestone-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pri);
+  cursor: pointer;
+  padding: 6px 0;
+  user-select: none;
+}
+.milestone-summary::-webkit-details-marker {
+  display: none;
+}
+.ms-toggle-hint {
+  font-size: 12px;
+  color: var(--mut);
+}
+.milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.milestone-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.milestone-row.row-done {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.milestone-row.row-curr {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+}
+.ms-item-num {
+  width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ms-ico-done {
+  color: #059669;
+  font-weight: 800;
+  font-size: 15px;
+}
+.ms-ico-curr {
+  background: var(--pri);
+  color: #fff;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ms-ico-fut {
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ms-item-target {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ms-badge-goal {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+.ms-item-status {
+  text-align: right;
+  font-size: 12px;
+}
+.ms-txt-done {
+  color: #059669;
+  font-weight: 500;
+}
+.ms-txt-curr {
+  color: var(--pri);
+  font-weight: 700;
+}
+.ms-txt-fut {
+  color: var(--mut);
+}
+.milestone-fallback {
+  padding: 12px 0 4px;
+}
+</style>
+
+<!-- Chart.js Offline (lokal aus static/) -->
+<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>
+<script>
+// JSON-Daten aus Backend
+const statsData = {{ stats_json|safe }};
+
+// Chart-Instanzen
+let chartWeight = null;
+let chartLevel = null;
+let chartSites = null;
+let chartDual = null;
+
+function renderCharts(d) {
+  // 1. Chart: Gewicht, Glättung & Trend
+  const wPoints = (d.charts.weights || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
+  const ma7Points = (d.charts.ma_7d || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
+  const ma30Points = (d.charts.ma_30d || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
+  const trendPoints = (d.charts.trend || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
+
+  const ctxW = document.getElementById('chartWeightTrend');
+  if (chartWeight) chartWeight.destroy();
+
+  chartWeight = new Chart(ctxW, {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'Gewicht ({{ s.unit }})',
+          data: wPoints,
+          borderColor: '#0f766e',
+          backgroundColor: '#0f766e20',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.1,
+          borderWidth: 2
+        },
+        {
+          label: '7-Tage-Schnitt',
+          data: ma7Points,
+          borderColor: '#0284c7',
+          borderDash: [4, 4],
+          pointRadius: 0,
+          tension: 0.3,
+          borderWidth: 2
+        },
+        {
+          label: '30-Tage-Schnitt',
+          data: ma30Points,
+          borderColor: '#d97706',
+          borderDash: [6, 4],
+          pointRadius: 0,
+          tension: 0.3,
+          borderWidth: 2
+        },
+        {
+          label: 'Trendlinie',
+          data: trendPoints,
+          borderColor: '#dc2626',
+          borderDash: [2, 2],
+          pointRadius: 0,
+          tension: 0,
+          borderWidth: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      parsing: true,
+      scales: {
+        x: {
+          type: 'category',
+          ticks: {
+            maxTicksLimit: 10,
+            callback: function(v) { return String(this.getLabelForValue(v)).slice(0, 10); }
+          }
+        },
+        y: {
+          title: { display: true, text: '{{ s.unit }}' }
+        }
+      },
+      plugins: {
+        legend: { position: 'bottom' }
+      }
+    }
+  });
+
+  // Checkbox-Toggles
+  document.getElementById('toggleMA7').onchange = e => {
+    chartWeight.data.datasets[1].hidden = !e.target.checked;
+    chartWeight.update();
+  };
+  document.getElementById('toggleMA30').onchange = e => {
+    chartWeight.data.datasets[2].hidden = !e.target.checked;
+    chartWeight.update();
+  };
+  document.getElementById('toggleTrend').onchange = e => {
+    chartWeight.data.datasets[3].hidden = !e.target.checked;
+    chartWeight.update();
+  };
+
+  // 2. Chart: Wirkstoffspiegel
+  const ctxL = document.getElementById('chartLevel');
+  if (chartLevel) chartLevel.destroy();
+  const lvlPoints = (d.charts.levels || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
+
+  chartLevel = new Chart(ctxL, {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'Wirkstoffspiegel (mg)',
+          data: lvlPoints,
+          borderColor: '#7c3aed',
+          backgroundColor: '#7c3aed25',
+          fill: true,
+          pointRadius: 0,
+          tension: 0.25,
+          borderWidth: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      parsing: true,
+      scales: {
+        x: {
+          type: 'category',
+          ticks: {
+            maxTicksLimit: 10,
+            callback: function(v) { return String(this.getLabelForValue(v)).slice(0, 10); }
+          }
+        },
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'mg im Körper' }
+        }
+      },
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+
+  // 3. Chart: Einstichstellen (Doughnut)
+  const ctxS = document.getElementById('chartSites');
+  if (chartSites) chartSites.destroy();
+  const siteLabels = (d.charts.sites || []).map(s => s.site);
+  const siteCounts = (d.charts.sites || []).map(s => s.count);
+  const siteColors = ['#0f766e', '#14b8a6', '#0284c7', '#38bdf8', '#8b5cf6', '#a78bfa', '#f59e0b', '#fbbf24'];
+
+  chartSites = new Chart(ctxS, {
+    type: 'doughnut',
+    data: {
+      labels: siteLabels.length ? siteLabels : ['Keine Daten'],
+      datasets: [{
+        data: siteCounts.length ? siteCounts : [1],
+        backgroundColor: siteLabels.length ? siteColors.slice(0, siteLabels.length) : ['#e2e8f0']
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12 } }
+      }
+    }
+  });
+
+  // 4. Chart: Dual Axis Gewicht vs. Dosis
+  const ctxDual = document.getElementById('chartWeightVsDose');
+  if (chartDual) chartDual.destroy();
+  const dualLabels = (d.charts.weight_vs_dose || []).map(p => p.x.replace('T', ' '));
+  const dualWeights = (d.charts.weight_vs_dose || []).map(p => p.weight_kg);
+  const dualDoses = (d.charts.weight_vs_dose || []).map(p => p.dose_mg);
+
+  chartDual = new Chart(ctxDual, {
+    type: 'line',
+    data: {
+      labels: dualLabels,
+      datasets: [
+        {
+          label: 'Gewicht ({{ s.unit }})',
+          data: dualWeights,
+          borderColor: '#0f766e',
+          yAxisID: 'yWeight',
+          tension: 0.1,
+          pointRadius: 3
+        },
+        {
+          label: 'Injektionsdosis (mg)',
+          data: dualDoses,
+          borderColor: '#7c3aed',
+          backgroundColor: '#7c3aed40',
+          yAxisID: 'yDose',
+          stepped: true,
+          pointRadius: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: {
+          ticks: {
+            maxTicksLimit: 10,
+            callback: function(v) { return String(this.getLabelForValue(v)).slice(0, 10); }
+          }
+        },
+        yWeight: {
+          type: 'linear',
+          position: 'left',
+          title: { display: true, text: 'Gewicht ({{ s.unit }})' }
+        },
+        yDose: {
+          type: 'linear',
+          position: 'right',
+          beginAtZero: true,
+          title: { display: true, text: 'Dosis (mg)' },
+          grid: { drawOnChartArea: false }
+        }
+      },
+      plugins: {
+        legend: { position: 'bottom' }
+      }
+    }
+  });
+}
+
+// Initialisiere Diagramme
+renderCharts(statsData);
+</script>
+{% endblock %}

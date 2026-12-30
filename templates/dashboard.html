@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+  <h1 style="margin:0;">Übersicht</h1>
+  <div style="display:flex;gap:8px;">
+    <a href="{{ url_for('quick') }}" class="btn" style="font-weight:700;">⚡ Schnell-Eintrag</a>
+    <a href="{{ url_for('stats') }}" class="btn" style="background:#fff;color:var(--txt);border:1px solid #d1d5db;">📊 Statistiken</a>
+  </div>
+</div>
+<div class="grid">
+<div class="card kpi"><b>{{ '%.1f'|format(last_w.weight_kg) if last_w else '–' }} kg</b><span>Aktuelles Gewicht{% if last_w %} ({{ last_w.ts[:10] }}){% endif %}</span></div>
+<div class="card kpi"><b>{{ lost if lost is not none else '–' }} kg</b><span>Abgenommen seit Start</span></div>
+<div class="card kpi"><b>{{ to_goal if to_goal is not none else '–' }} kg</b><span>Bis zum Ziel</span></div>
+<div class="card kpi"><b>{{ bmi or '–' }}</b><span>BMI</span></div>
+</div>
+<div class="grid">
+<div class="card kpi"><b>{{ next_due.strftime('%d.%m.%Y %H:%M') if next_due else '–' }}</b><span>Nächste Injektion {% if status %}({{ status }}){% endif %}</span></div>
+<div class="card kpi"><b>{{ n_inj }}</b><span>Injektionen gesamt{% if last_inj %} · zuletzt {{ last_inj.dose_mg }} mg{% endif %}</span></div>
+{% if pen %}<div class="card kpi"><b>{{ '%.1f'|format(pen.left) }} mg</b><span>{{ pen.name }}: Rest von {{ pen.total }} mg</span>
+<div class="bar"><i style="width:{{ [100, pen.used / pen.total * 100]|min if pen.total else 0 }}%"></i></div></div>{% endif %}
+</div>
+<div class="card"><h3>Gewichtsverlauf</h3><canvas id="cw" height="110"></canvas></div>
+<div class="card"><h3>Geschätzter Wirkstoffspiegel (mg)</h3><canvas id="cl" height="110"></canvas>
+<p style="color:var(--mut);font-size:12px">Modellrechnung auf Basis der Einstellungen (Halbwertszeit, Bioverfügbarkeit) – keine medizinische Messung.</p></div>
+<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>
+<script>
+fetch("{{ url_for('api_chart') }}").then(r=>r.json()).then(d=>{
+ const tx={type:'time'};
+ const mk=(id,data,label,col,extra)=>new Chart(document.getElementById(id),{type:'line',
+  data:{datasets:[{label,data:data.map(p=>({x:p.x.replace('T',' '),y:p.y})),borderColor:col,backgroundColor:col+'33',pointRadius:extra?0:3,tension:.25,fill:!!extra}]},
+  options:{parsing:true,scales:{x:{type:'category',ticks:{maxTicksLimit:8,callback:function(v){return String(this.getLabelForValue(v)).slice(0,10)}}}}}});
+ mk('cw',d.weights,'Gewicht (kg)','#0f766e',false);
+ mk('cl',d.levels,'Spiegel (mg)','#7c3aed',true);
+});
+</script>{% endblock %}

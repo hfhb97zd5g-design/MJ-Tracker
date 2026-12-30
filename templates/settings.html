@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% block content %}
+<h1>Einstellungen</h1>
+<form method="post" class="card"><div class="grid">
+{% for k, label in [('medication','Medikament'),('dose_mg','Standarddosis (mg)'),('interval_days','Intervall (Tage)'),('late_tolerance_days','Toleranz „überfällig“ (Tage)'),
+('height_cm','Größe (cm)'),('start_weight_kg','Startgewicht (kg)'),('goal_weight_kg','Zielgewicht (kg)'),
+('half_life_days','Halbwertszeit (Tage)'),('absorption_half_life_days','Absorptions-Halbwertszeit (Tage)'),('bioavailability_pct','Bioverfügbarkeit (%)'),
+('pen_strength_mg','Pen-Stärke (mg)'),('pen_total_mg','Pen-Inhalt gesamt (mg)'),('pen_shelf_days','Pen-Haltbarkeit (Tage)')] %}
+{% if k == 'goal_weight_kg' %}
+<label id="lbl_goal_weight">{{ label }}<br>
+  <input name="{{ k }}" id="input_goal_weight" value="{{ s[k] }}" placeholder="{{ ('z.B. ' ~ bmi_30_weight) if bmi_30_weight else '' }}">
+  <small id="bmi30_hint" style="display:block;margin-top:4px;font-size:12px;color:var(--pri);line-height:1.3;">
+    {% if bmi_30_weight %}
+      💡 Vorschlag: Adipositas verlassen ab <b id="bmi30_val">{{ bmi_30_weight }}</b> kg
+      <a href="#" id="btn_apply_bmi30" style="margin-left:6px;text-decoration:underline;color:var(--pri);font-weight:600;" onclick="document.getElementById('input_goal_weight').value=document.getElementById('bmi30_val').innerText;return false;">Übernehmen</a>
+    {% endif %}
+  </small>
+</label>
+{% elif k == 'height_cm' %}
+<label>{{ label }}<br><input name="{{ k }}" id="input_height" value="{{ s[k] }}"></label>
+{% else %}
+<label>{{ label }}<br><input name="{{ k }}" value="{{ s[k] }}"></label>
+{% endif %}
+{% endfor %}
+<label>Gewichtseinheit<br><select name="unit"><option {{ 'selected' if s.unit=='kg' }}>kg</option><option {{ 'selected' if s.unit=='lbs' }}>lbs</option></select></label>
+</div><button>Speichern</button></form>
+
+<script>
+(function() {
+  const hInput = document.getElementById('input_height');
+  const gInput = document.getElementById('input_goal_weight');
+  const hintEl = document.getElementById('bmi30_hint');
+  if (!hInput || !hintEl) return;
+
+  function updateBmi30() {
+    const h = parseFloat(hInput.value);
+    if (h && h > 0) {
+      const bmi30 = (30.0 * Math.pow(h / 100, 2)).toFixed(1);
+      hintEl.innerHTML = '💡 Vorschlag: Adipositas verlassen ab <b id="bmi30_val">' + bmi30 + '</b> kg ' +
+        '<a href="#" style="margin-left:6px;text-decoration:underline;color:var(--pri);font-weight:600;" onclick="document.getElementById(\'input_goal_weight\').value=\'' + bmi30 + '\';return false;">Übernehmen</a>';
+      if (!gInput.value) {
+        gInput.placeholder = 'z.B. ' + bmi30;
+      }
+    } else {
+      hintEl.innerHTML = '';
+    }
+  }
+
+  hInput.addEventListener('input', updateBmi30);
+})();
+</script>{% endblock %}

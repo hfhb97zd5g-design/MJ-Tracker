@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block content %}
+<h1>Pens</h1>
+<div class="card"><form method="post" class="form">
+<label>Name<br><input name="name" placeholder="z. B. Pen 1"></label>
+<label>Stärke (mg)<br><input name="strength_mg" size="5" value="{{ s.pen_strength_mg }}"></label>
+<label>Gesamt (mg)<br><input name="total_mg" size="5" value="{{ s.pen_total_mg }}"></label>
+<label>Start<br><input type="date" name="start_date" value="{{ today }}"></label>
+<label>Ende<br><input type="date" name="end_date"></label>
+<button>Anlegen</button></form></div>
+<div class="card scroll"><table><tr><th>Name</th><th>Start</th><th>Ende</th><th>Verbraucht</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.name or 'Pen #%d'|format(r.id) }}</td><td>{{ r.start_date }}</td><td>{{ r.end_date or 'aktiv' }}</td>
+<td>{{ '%.1f'|format(r.used) }} / {{ r.total_mg }} mg</td><td style="white-space:nowrap">
+{% if not r.end_date %}<form style="display:inline" method="post" action="{{ url_for('pen_end', i=r.id) }}"><button>Beenden</button></form>{% endif %}
+<form style="display:inline" method="post" action="{{ url_for('pen_delete', i=r.id) }}" onsubmit="return confirm('Löschen?')"><button class="link">✕</button></form></td></tr>
+{% else %}<tr><td colspan="5">Noch keine Pens.</td></tr>{% endfor %}</table></div>{% endblock %}

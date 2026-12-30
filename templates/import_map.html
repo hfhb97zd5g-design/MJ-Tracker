@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block content %}
+<h1>Import: Zuordnung prüfen</h1>
+<div class="card"><p>{{ a.rows|length }} Zeilen · Kodierung {{ a.encoding }} · Trennzeichen {{ a.delimiter }}</p>
+<form method="post"><div class="grid">
+{% for f, (label, _) in fields.items() %}<label>{{ label }}<br><select name="map_{{ f }}"><option value="">– nicht verwenden –</option>
+{% for h in a.headers %}<option value="{{ loop.index0 }}" {{ 'selected' if mapping.get(f) == loop.index0 }}>{{ h }}</option>{% endfor %}</select></label>{% endfor %}
+</div><div class="form" style="margin-top:10px">
+<label>Datumsformat<br><select name="date_order"><option value="DMY" {{ 'selected' if options.date_order=='DMY' }}>TT.MM.JJJJ</option><option value="MDY" {{ 'selected' if options.date_order=='MDY' }}>MM/TT/JJJJ</option><option value="YMD" {{ 'selected' if options.date_order=='YMD' }}>JJJJ-MM-TT</option></select></label>
+<label>Gewichtseinheit<br><select name="weight_unit">{% for v in ['auto','kg','lbs'] %}<option {{ 'selected' if options.weight_unit==v }}>{{ v }}</option>{% endfor %}</select></label>
+<label>Medikament (falls nicht in Datei)<br><input name="medication" value="{{ options.medication or '' }}"></label>
+<label><input type="checkbox" name="assign_pens" value="1" {{ 'checked' if options.assign_pens }}> Pens automatisch zuordnen</label></div>
+<h3>Vorschau (erste Zeilen)</h3><div class="scroll"><table><tr><th>Datum</th><th>Dosis</th><th>Stelle</th><th>Gewicht</th></tr>
+{% for p in prev %}<tr><td>{{ p.datum }}</td><td>{{ p.dosis or '' }}</td><td>{{ p.stelle }}</td><td>{{ p.gewicht or '' }}</td></tr>{% endfor %}</table></div>
+<p><button name="action" value="preview">Vorschau aktualisieren</button> <button name="action" value="import">Jetzt importieren</button></p></form></div>{% endblock %}

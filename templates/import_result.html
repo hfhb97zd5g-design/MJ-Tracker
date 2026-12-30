@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<h1>Import abgeschlossen</h1>
+<div class="card"><p>{{ res.rows }} Zeilen gelesen: {{ res.injections }} Injektionen, {{ res.weights }} Gewichte, {{ res.daily }} Tageswerte, {{ res.measurements }} Messungen neu · {{ res.duplicates }} Duplikate übersprungen.</p>
+{% if res.errors %}<details><summary>{{ res.errors|length }} Hinweise</summary><ul>{% for e in res.errors[:100] %}<li>{{ e }}</li>{% endfor %}</ul></details>{% endif %}
+<a class="btn" href="{{ url_for('dashboard') }}">Zur Übersicht</a></div>{% endblock %}

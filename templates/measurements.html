@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block content %}
+<h1>Körpermaße</h1>
+<div class="card"><form method="post" class="form">
+<label>Datum<br><input type="date" name="date" value="{{ today }}"></label>
+<label>Taille<br><input name="waist_cm" size="5"></label><label>Hüfte<br><input name="hip_cm" size="5"></label>
+<label>Brust<br><input name="chest_cm" size="5"></label><label>Oberarm<br><input name="arm_cm" size="5"></label>
+<label>Oberschenkel<br><input name="thigh_cm" size="5"></label><label>Körperfett %<br><input name="bodyfat_pct" size="5"></label>
+<label>Notiz<br><input name="notes"></label><button>Speichern</button></form></div>
+<div class="card scroll"><table><tr><th>Datum</th><th>Taille</th><th>Hüfte</th><th>Brust</th><th>Arm</th><th>Schenkel</th><th>KFA %</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.date }}</td>{% for c in ['waist_cm','hip_cm','chest_cm','arm_cm','thigh_cm','bodyfat_pct'] %}<td>{{ r[c] if r[c] is not none else '' }}</td>{% endfor %}
+<td><form method="post" action="{{ url_for('measurement_delete', i=r.id) }}"><button class="link">✕</button></form></td></tr>
+{% else %}<tr><td colspan="8">Noch keine Einträge.</td></tr>{% endfor %}</table></div>{% endblock %}
