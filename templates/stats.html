@@ -301,20 +301,13 @@
   <!-- Injektionen & Gesamtmenge -->
   <div class="card kpi">
     <div class="kpi-header">
-      <span>Injektionen Gesamt</span>
-      <span class="tooltip-icon" title="Gesamtzahl aller Injektionen und verabreichte Gesamtmenge des Wirkstoffs.">ⓘ</span>
+      <span>Injektionen</span>
+      <span class="tooltip-icon" title="Gesamtzahl aller Injektionen.">ⓘ</span>
     </div>
-    <b>{{ injs.total_shots_all }} Shots</b>
-    <small>{{ injs.total_mg_all }} mg kumuliert (Zeitraum: {{ injs.total_shots_period }} Shots)</small>
+    <b>{{ injs.total_shots_all }}</b>
   </div>
 
-  <!-- Intervall-Treue -->
-  <div class="card kpi">
-    <div class="kpi-header">
-      <span>Intervall-Treue</span>
-      <span class="tooltip-icon" title="Vergleich zwischen Soll-Intervall ({{ injs.target_interval }} Tage) und tatsächlichem Durchschnitt. Pünktlichkeit = Anteil der Spritzen im Toleranzbereich (±{{ s.late_tolerance_days }} Tag).">ⓘ</span>
-    </div>
-    <b>
+<b>
       {% if injs.avg_interval_days is not none %}
         Ø {{ injs.avg_interval_days }} Tage
       {% else %}–{% endif %}
@@ -329,7 +322,7 @@
   <!-- Wirkstoffspiegel (Pharmakokinetik) -->
   <div class="card kpi">
     <div class="kpi-header">
-      <span>Wirkstoffspiegel (Modell)</span>
+      <span>Wirkstoffspiegel</span>
       <span class="tooltip-icon" title="Geschätzter aktueller Wirkstoffspiegel im Körper, berechnet mit 1-Kompartiment-Absorptionsmodell basierend auf Halbwertszeit ({{ s.half_life_days }} Tage) und Bioverfügbarkeit ({{ s.bioavailability_pct }}%).">ⓘ</span>
     </div>
     <b class="txt-purple">{{ '%.2f'|format(injs.current_level) }} mg</b>
@@ -361,6 +354,7 @@
 <!-- Diagramm 2: Wirkstoffspiegel mit Injektionen -->
 <div class="card chart-card">
   <h3>Geschätzter Wirkstoffspiegel (mg) über die Zeit</h3>
+  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;"><h3 style="margin:0;">Wirkstoffspiegel</h3></div>
   <div class="chart-box"><canvas id="chartLevel"></canvas></div>
   <div class="chart-note">Modellkurve zeigt den Konzentrationsverlauf mit Resorption und Elimination. Keine Labormessung.</div>
 </div>
