@@ -265,6 +265,24 @@
   </div>
   <canvas id="chartWeightTrend" height="110"></canvas>
   <div class="chart-note">Punkte zeigen Einzelwiegungen, farbige Linien zeigen geglättete Durchschnitte und den linearen Trend.</div>
+  <details style="margin-top:14px;">
+    <summary style="cursor:pointer;font-weight:600;">Wochenübersicht (Tabelle)</summary>
+    <div class="scroll" style="margin-top:8px;">
+      <table class="compact-table" id="tblWeeklyWeights">
+        <thead>
+          <tr>
+            <th>Woche</th>
+            <th>Zeitraum (Start)</th>
+            <th>Gewicht (Ø)</th>
+            <th>Messungen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="4" style="text-align:center;color:var(--mut);">Lade Wochenwerte…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
 </div>
 
 <!-- Sektion 2: Injektionen & Wirkstoffspiegel -->
@@ -352,6 +370,7 @@
           <th>Stelle</th>
           <th>Häufigkeit</th>
           <th>Ø Delta / Woche</th>
+          <th>Gesamte Abnahme</th>
         </tr>
       </thead>
       <tbody>
@@ -369,9 +388,19 @@
               <span style="color:var(--mut);">–</span>
             {% endif %}
           </td>
+          <td>
+            {% if st.avg_delta is not none and st.samples %}
+              {% set total_delta = (st.avg_delta * st.samples) | round(1) %}
+              <span class="{{ 'txt-green' if total_delta < 0 else ('txt-red' if total_delta > 0 else '') }}">
+                {{ '+' if total_delta > 0 else '' }}{{ total_delta }} {{ s.unit }}
+              </span>
+            {% else %}
+              <span style="color:var(--mut);">–</span>
+            {% endif %}
+          </td>
         </tr>
         {% else %}
-        <tr><td colspan="3" style="text-align:center;color:var(--mut);">Keine Injektionen vorhanden.</td></tr>
+        <tr><td colspan="4" style="text-align:center;color:var(--mut);">Keine Injektionen vorhanden.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -806,6 +835,34 @@ function renderCharts(d) {
   const trendPoints = (d.charts.trend || []).map(p => ({ x: p.x.replace('T', ' '), y: p.y }));
 
   const ctxW = document.getElementById('chartWeightTrend');
+  const tblWeeklyBody = document.querySelector('#tblWeeklyWeights tbody');
+  if (tblWeeklyBody) {
+    const parsed = wPoints
+      .map(pt => ({ t: Date.parse(pt.x), y: Number(pt.y), raw: pt.x }))
+      .filter(item => !Number.isNaN(item.t) && !Number.isNaN(item.y))
+      .sort((a, b) => a.t - b.t);
+    if (!parsed.length) {
+      tblWeeklyBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--mut);">Keine Gewichtsdaten vorhanden.</td></tr>';
+    } else {
+      const startMs = parsed[0].t;
+      const weekMs = 7 * 24 * 60 * 60 * 1000;
+      const buckets = new Map();
+      for (const item of parsed) {
+        const wIdx = Math.floor((item.t - startMs) / weekMs) + 1;
+        if (!buckets.has(wIdx)) {
+          buckets.set(wIdx, { sum: 0, count: 0, firstDate: item.raw.slice(0, 10) });
+        }
+        const b = buckets.get(wIdx);
+        b.sum += item.y;
+        b.count += 1;
+      }
+      const rows = Array.from(buckets.entries()).map(([wIdx, b]) => {
+        const avg = (b.sum / b.count).toFixed(1);
+        return `<tr><td><b>Woche ${wIdx}</b></td><td>${b.firstDate}</td><td>${avg} {{ s.unit }}</td><td>${b.count}</td></tr>`;
+      });
+      tblWeeklyBody.innerHTML = rows.join('');
+    }
+  }
   if (chartWeight) chartWeight.destroy();
 
   chartWeight = new Chart(ctxW, {
