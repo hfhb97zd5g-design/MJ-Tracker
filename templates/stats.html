@@ -307,18 +307,6 @@
     <b>{{ injs.total_shots_all }}</b>
   </div>
 
-<b>
-      {% if injs.avg_interval_days is not none %}
-        Ø {{ injs.avg_interval_days }} Tage
-      {% else %}–{% endif %}
-    </b>
-    <small>
-      {% if injs.fidelity_pct is not none %}
-        <b>{{ injs.fidelity_pct }}%</b> pünktlich (Spanne: {{ injs.min_interval }}–{{ injs.max_interval }} Tage)
-      {% else %}Soll: {{ injs.target_interval }} Tage{% endif %}
-    </small>
-  </div>
-
   <!-- Wirkstoffspiegel (Pharmakokinetik) -->
   <div class="card kpi">
     <div class="kpi-header">
@@ -354,7 +342,6 @@
 <!-- Diagramm 2: Wirkstoffspiegel mit Injektionen -->
 <div class="card chart-card">
   <h3>Geschätzter Wirkstoffspiegel (mg) über die Zeit</h3>
-  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;"><h3 style="margin:0;">Wirkstoffspiegel</h3></div>
   <div class="chart-box"><canvas id="chartLevel"></canvas></div>
   <div class="chart-note">Modellkurve zeigt den Konzentrationsverlauf mit Resorption und Elimination. Keine Labormessung.</div>
 </div>
