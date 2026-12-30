@@ -468,7 +468,7 @@ def import_map(token):
 @app.route("/export.csv")
 def export_csv():
     return Response(importer.export_rows(get_db()), mimetype="text/csv",
-                    headers={"Content-Disposition": "attachment; filename=glp1_export.csv"})
+                    headers={"Content-Disposition": "attachment; filename=mj_tracker_export.csv"})
 
 
 @app.errorhandler(413)
